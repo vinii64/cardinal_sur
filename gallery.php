@@ -1,6 +1,6 @@
 <?php
-session_start();
 include('conexion.php');
+iniciar_sesion();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -84,7 +84,7 @@ include('conexion.php');
     ?>
 
     <div class="gallery-item">
-      <img src="verFoto.php?id=<?php echo $fila['id_foto']; ?>" alt="<?php echo htmlspecialchars($alt); ?>">
+      <img src="verFoto.php?id=<?php echo (int)$fila['id_foto']; ?>" alt="<?php echo e($alt); ?>">
     </div>
 
     <?php

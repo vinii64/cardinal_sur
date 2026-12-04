@@ -1,20 +1,15 @@
 <?php
-session_start();
 include('conexion.php');
+iniciar_sesion();
+requerir_admin();   // valida contra la BD, no solo contra la sesión
 
 // Cuota mensual por defecto (se cambia desde adminGaleria.php)
-
+$MENSUALIDAD = 5000.0;
 $resCfg = mysqli_query($conexion, "SELECT valor FROM configuracion WHERE clave = 'cuota_mensual'");
 if ($resCfg && ($filaCfg = mysqli_fetch_assoc($resCfg))) {
     $MENSUALIDAD = (float)$filaCfg['valor'];
 }
 date_default_timezone_set('America/Argentina/Buenos_Aires');
-
-// Solo admins logueados
-if (!isset($_SESSION['usuario']) || !isset($_SESSION['admin']) || $_SESSION['admin'] != 1) {
-    header('Location: index.php');
-    exit;
-}
 
 $meses = [1 => 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
           'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -39,12 +34,13 @@ if (!$socio) {
 
 // Registrar o anular un pago
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'], $_POST['mes'])) {
+    exigir_csrf();
     $mes = (int)$_POST['mes'];
 
     if ($mes >= 1 && $mes <= 12) {
         if ($_POST['accion'] === 'pagar') {
             $monto = (float)str_replace(',', '.', isset($_POST['monto']) ? $_POST['monto'] : '0');
-            if ($monto <= 0) {
+            if ($monto <= 0 || $monto > 99999999) {
                 $monto = $MENSUALIDAD;
             }
             // INSERT IGNORE: si ya estaba pago ese mes, no lo duplica (la tabla tiene UNIQUE)
@@ -89,8 +85,9 @@ $altaMes  = (int)date('n', $altaTs);
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pagos de <?php echo htmlspecialchars($socio['nombre'] . ' ' . $socio['apellido']); ?> - Cardinal Sur</title>
+    <title>Pagos de <?php echo e($socio['nombre'] . ' ' . $socio['apellido']); ?> - Cardinal Sur</title>
     <link rel="stylesheet" href="styles/style.css">
     <link rel="icon" type="image/x-icon" href="assets/favicon.png">
     <style>
@@ -187,13 +184,13 @@ $altaMes  = (int)date('n', $altaTs);
 
 <div class="pagos-container">
     <a class="volver" href="adminGaleria.php">&larr; Volver a socios</a>
-    <h2><?php echo htmlspecialchars($socio['nombre'] . ' ' . $socio['apellido']); ?></h2>
+    <h2><?php echo e($socio['nombre'] . ' ' . $socio['apellido']); ?></h2>
 
     <div class="ficha">
-        <div><span>DNI</span><p><?php echo htmlspecialchars($socio['dni']); ?></p></div>
-        <div><span>Email</span><p><?php echo htmlspecialchars($socio['email']); ?></p></div>
-        <div><span>Teléfono</span><p><?php echo htmlspecialchars($socio['telefono']); ?></p></div>
-        <div><span>Dirección</span><p><?php echo htmlspecialchars($socio['direccion']); ?></p></div>
+        <div><span>DNI</span><p><?php echo e($socio['dni']); ?></p></div>
+        <div><span>Email</span><p><?php echo e($socio['email']); ?></p></div>
+        <div><span>Teléfono</span><p><?php echo e($socio['telefono']); ?></p></div>
+        <div><span>Dirección</span><p><?php echo e($socio['direccion']); ?></p></div>
         <div><span>Socio desde</span><p><?php echo date('d/m/Y', $altaTs); ?></p></div>
     </div>
 
@@ -223,7 +220,8 @@ $altaMes  = (int)date('n', $altaTs);
                 <div class="detalle">
                     <?php echo date('d/m/Y', strtotime($pagos[$num]['fecha_pago'])); ?>
                 </div>
-                <form method="POST" action="" onsubmit="return confirm('¿Anular el pago de <?php echo $nombreMes . ' ' . $anio; ?>?');">
+                <form method="POST" action="" data-confirm="¿Anular el pago de <?php echo e($nombreMes . ' ' . $anio); ?>?">
+                    <?php echo csrf_campo(); ?>
                     <input type="hidden" name="accion" value="anular">
                     <input type="hidden" name="mes" value="<?php echo $num; ?>">
                     <button type="submit">Anular</button>
@@ -232,6 +230,7 @@ $altaMes  = (int)date('n', $altaTs);
                 <div class="estado"><?php echo $antesAlta ? 'ANTES DEL ALTA' : ($esFuturo ? 'PENDIENTE' : 'ADEUDADO'); ?></div>
                 <div class="detalle">&nbsp;</div>
                 <form method="POST" action="">
+                    <?php echo csrf_campo(); ?>
                     <input type="hidden" name="accion" value="pagar">
                     <input type="hidden" name="mes" value="<?php echo $num; ?>">
                     <button type="submit">Marcar como pago</button>
@@ -242,5 +241,6 @@ $altaMes  = (int)date('n', $altaTs);
     </div>
 </div>
 
+<script src="scripts/admin.js"></script>
 </body>
 </html>

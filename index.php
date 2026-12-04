@@ -1,6 +1,6 @@
 <?php
-session_start();
 include('conexion.php');
+iniciar_sesion();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -140,6 +140,5 @@ include('conexion.php');
 
 </footer>
 
-<script src="script.js"></script>
 </body>
 </html>

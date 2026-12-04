@@ -1,6 +1,7 @@
 <?php
-session_start();
-include('conexion.php');
+require_once __DIR__ . '/conexion.php';
+iniciar_sesion();
+sin_cache();
 
 if (isset($_SESSION['socio_id'])) {
     header('Location: miCuenta.php');
@@ -8,13 +9,25 @@ if (isset($_SESSION['socio_id'])) {
 }
 
 $error = '';
+$MAX_INTENTOS = 5;
+$VENTANA = 900; // 15 minutos
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $identificador = isset($_POST['identificador']) ? trim($_POST['identificador']) : '';
-    $pass = isset($_POST['contrasenia']) ? $_POST['contrasenia'] : '';
+    exigir_csrf();
+
+    $identificador = isset($_POST['identificador']) && is_string($_POST['identificador']) ? mb_substr(trim($_POST['identificador']), 0, 100) : '';
+    $pass = isset($_POST['contrasenia']) && is_string($_POST['contrasenia']) ? $_POST['contrasenia'] : '';
+
+    $claveIp   = 'socio-ip|' . ip_cliente();
+    $claveUser = 'socio-user|' . strtolower($identificador);
+    $espera = max(rl_espera($claveIp, $MAX_INTENTOS * 3, $VENTANA), rl_espera($claveUser, $MAX_INTENTOS, $VENTANA));
 
     if ($identificador === '' || $pass === '') {
         $error = 'Completá todos los campos.';
+    } elseif ($espera > 0) {
+        $error = texto_espera($espera);
+    } elseif (strlen($pass) > 1024) {
+        $error = 'Datos incorrectos.';
     } else {
         $stmt = mysqli_prepare($conexion, "SELECT id_socio, nombre, password FROM socios WHERE email = ? OR dni = ? LIMIT 1");
         mysqli_stmt_bind_param($stmt, "ss", $identificador, $identificador);
@@ -22,33 +35,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $socio = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
         mysqli_stmt_close($stmt);
 
-        $passOk = false;
-        if ($socio && $socio['password'] !== null && $socio['password'] !== '') {
-            $hash = $socio['password'];
-            if (strlen($hash) === 32 && ctype_xdigit($hash)) {
-                // Contraseña guardada con MD5 (como se guarda en la base actual)
-                $passOk = hash_equals(strtolower($hash), md5($pass));
-            } else {
-                // Contraseña guardada con password_hash (bcrypt)
-                $passOk = password_verify($pass, $hash);
-            }
-        }
+        // Acepta tanto los MD5 viejos como bcrypt (ver inc/seguridad.php)
+        $passOk = verificar_password($pass, $socio['password'] ?? null);
 
         if ($passOk) {
+            // Mejora gradual: si la clave estaba en MD5, se guarda como bcrypt
+            // (solo cambia el valor de esa celda, no la estructura de la tabla).
+            if (password_necesita_actualizar($socio['password'])) {
+                $nuevo = password_hash($pass, PASSWORD_DEFAULT);
+                $up = mysqli_prepare($conexion, "UPDATE socios SET password = ? WHERE id_socio = ?");
+                $sid = (int)$socio['id_socio'];
+                mysqli_stmt_bind_param($up, "si", $nuevo, $sid);
+                mysqli_stmt_execute($up);
+                mysqli_stmt_close($up);
+            }
+
+            rl_limpiar($claveIp);
+            rl_limpiar($claveUser);
+
             session_regenerate_id(true);
             $_SESSION['socio_id'] = (int)$socio['id_socio'];
             $_SESSION['socio_nombre'] = $socio['nombre'];
+            unset($_SESSION['_csrf']);
             header('Location: miCuenta.php');
             exit;
-        } else {
-            $error = 'Datos incorrectos.';
         }
+
+        rl_fallo($claveIp, $VENTANA);
+        rl_fallo($claveUser, $VENTANA);
+        $error = 'Datos incorrectos.';
     }
 }
 ?>
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ingresá - Cardinal Sur Off Road</title>
     <link rel="stylesheet" href="styles/login.css">
     <link rel="icon" type="image/x-icon" href="assets/favicon.png">
@@ -73,12 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h2>Mi cuenta de socio</h2>
 
         <?php if ($error !== ''): ?>
-            <p class="msg-error"><?php echo htmlspecialchars($error); ?></p>
+            <p class="msg-error"><?php echo e($error); ?></p>
         <?php endif; ?>
 
         <form action="" method="POST">
-            <input type="text" name="identificador" placeholder="Email o DNI" required
-                   value="<?php echo isset($_POST['identificador']) ? htmlspecialchars($_POST['identificador']) : ''; ?>">
+            <?php echo csrf_campo(); ?>
+            <input type="text" name="identificador" placeholder="Email o DNI" maxlength="100" required
+                   value="<?php echo isset($_POST['identificador']) ? e($_POST['identificador']) : ''; ?>">
             <input type="password" name="contrasenia" placeholder="Contraseña" required>
             <button type="submit">Ingresar</button>
         </form>

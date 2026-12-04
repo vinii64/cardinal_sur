@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once __DIR__ . '/inc/seguridad.php';
+iniciar_sesion();
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -144,7 +145,7 @@ session_start();
       <div class="precioCarrito">
         <h3>Contactanos</h3>
         <div class="precioRow">
-          <a class="wspBtn" href="https://chat.whatsapp.com/GSz9qRSSgb8JSdfMf68AOc" target="_blank">WhatsApp</a>
+          <a class="wspBtn" href="https://chat.whatsapp.com/GSz9qRSSgb8JSdfMf68AOc" target="_blank" rel="noopener noreferrer">WhatsApp</a>
           
         </div>
       </div>

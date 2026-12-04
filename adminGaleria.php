@@ -1,27 +1,14 @@
 <?php
-session_start();
 include('conexion.php');
-
-if (!isset($_SESSION['usuario'])) {
-    header('Location: login.php');
-    exit();
-}
-
-$id = (int)$_SESSION['id'];
-
-
-$stmtAdmin = $conexion->prepare("SELECT admin FROM usuarios WHERE id = ?");
-$stmtAdmin->bind_param('i', $id);
-$stmtAdmin->execute();
-$admin = $stmtAdmin->get_result()->fetch_assoc();
-$stmtAdmin->close();
-
-if (!$admin || $admin['admin'] != 1) {
-    header('Location: index.php');
-    exit();
-}
+iniciar_sesion();
+requerir_admin();   // valida contra la BD en cada petición
 
 $mensaje = '';
+
+// Todas las acciones del panel llegan por POST y llevan token CSRF
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    exigir_csrf();
+}
 
 
 $tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
@@ -42,13 +29,21 @@ if (isset($_POST['accion']) && $_POST['accion'] == 'agregar') {
         $finfo = new finfo(FILEINFO_MIME_TYPE);
         $tipoReal = $finfo->file($_FILES['archivo']['tmp_name']);
 
-        if (!in_array($tipoReal, $tiposPermitidos)) {
+        $dim = @getimagesize($_FILES['archivo']['tmp_name']);
+
+        if (!in_array($tipoReal, $tiposPermitidos, true)) {
             $mensaje = 'Formato no permitido. Solo JPG, PNG o WEBP.';
+
+        } elseif ($dim === false || $dim[0] < 1 || $dim[1] < 1 || $dim[0] > 12000 || $dim[1] > 12000) {
+            $mensaje = 'El archivo no es una imagen válida o es demasiado grande en dimensiones.';
+
+        } elseif (!is_uploaded_file($_FILES['archivo']['tmp_name'])) {
+            $mensaje = 'Hubo un error al subir el archivo.';
 
         } else {
 
             $imagen = file_get_contents($_FILES['archivo']['tmp_name']);
-            $titulo = trim($_POST['titulo'] ?? '');
+            $titulo = mb_substr(trim((string)($_POST['titulo'] ?? '')), 0, 100);
 
             $stmt = $conexion->prepare("INSERT INTO galeria (imagen, titulo) VALUES (?, ?)");
             $null = null;
@@ -58,7 +53,8 @@ if (isset($_POST['accion']) && $_POST['accion'] == 'agregar') {
             if ($stmt->execute()) {
                 $mensaje = 'Foto agregada correctamente.';
             } else {
-                $mensaje = 'Error al guardar en la base de datos: ' . $conexion->error;
+                error_log('Cardinal Sur - error al guardar foto: ' . $conexion->error);
+                $mensaje = 'No se pudo guardar la foto. Intentá de nuevo.';
             }
 
             $stmt->close();
@@ -133,7 +129,7 @@ if ($resPago) {
 
 
 /* BUSCADOR DE SOCIOS */
-$busqueda = isset($_GET['q']) ? trim($_GET['q']) : '';
+$busqueda = isset($_GET['q']) && is_string($_GET['q']) ? mb_substr(trim($_GET['q']), 0, 100) : '';
 
 $sqlSocios = "SELECT id_socio, nombre, apellido, email, direccion, dni, telefono FROM socios";
 $tiposSocios = '';
@@ -170,6 +166,7 @@ $totalSocios = $resSocios->num_rows;
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panel de admin</title>
     <link rel="stylesheet" href="styles/adminGaleria.css">
@@ -220,27 +217,9 @@ $totalSocios = $resSocios->num_rows;
     <img src="assets/help.svg" class="icono"> <p>ACERCA</p>
   </a>
 
-  <?php
-  /* muestra el panel de admin solo si el usuario logeado tiene admin = 1 */
-  if (isset($_SESSION['usuario'])) {
-
-      $idNav = (int)$_SESSION['id'];
-
-      $stmtNav = $conexion->prepare("SELECT admin FROM usuarios WHERE id = ?");
-      $stmtNav->bind_param('i', $idNav);
-      $stmtNav->execute();
-      $adminNav = $stmtNav->get_result()->fetch_assoc();
-      $stmtNav->close();
-
-      if ($adminNav && $adminNav['admin'] == 1) {
-  ?>
-      <a class="menu" href="adminGaleria.php">
-        <img src="assets/admin.svg" class="icono"> <p>ADMIN</p>
-      </a>
-  <?php
-      }
-  }
-  ?>
+  <a class="menu" href="adminGaleria.php">
+    <img src="assets/admin.svg" class="icono"> <p>ADMIN</p>
+  </a>
 
   <!-- esto hace q cuando no estas logeado muestre el boton de login pero si lo estas muestre el boton de logout -->
   <?php if(isset($_SESSION['usuario'])): ?>
@@ -258,7 +237,7 @@ $totalSocios = $resSocios->num_rows;
 <div class="cartel"><h1>Panel de administración</h1></div>
 
 <?php if ($mensaje): ?>
-    <div class="mensaje"><?php echo htmlspecialchars($mensaje); ?></div>
+    <div class="mensaje"><?php echo e($mensaje); ?></div>
 <?php endif; ?>
 
 <!-- DATOS DE PAGO: lo que ven los socios en "Mi cuenta" -->
@@ -266,6 +245,7 @@ $totalSocios = $resSocios->num_rows;
 
     <form method="post">
 
+        <?php echo csrf_campo(); ?>
         <input type="hidden" name="accion" value="datos_pago">
 
         <div class="contenedor">
@@ -273,25 +253,25 @@ $totalSocios = $resSocios->num_rows;
 
             <label>Alias:</label>
             <input type="text" name="alias" maxlength="100" required
-                   value="<?php echo htmlspecialchars($pago['pago_alias']); ?>">
+                   value="<?php echo e($pago['pago_alias']); ?>">
 
             <br>
 
             <label>Nombre del titular:</label>
             <input type="text" name="titular" maxlength="100" required
-                   value="<?php echo htmlspecialchars($pago['pago_titular']); ?>">
+                   value="<?php echo e($pago['pago_titular']); ?>">
 
             <br>
 
             <label>Número de WhatsApp:</label>
             <input type="text" name="whatsapp" maxlength="30"
-                   value="<?php echo htmlspecialchars($pago['pago_whatsapp']); ?>">
+                   value="<?php echo e($pago['pago_whatsapp']); ?>">
 
             <br>
 
             <label>Cuota mensual ($):</label>
             <input type="text" name="cuota" maxlength="12" inputmode="decimal" required
-                   value="<?php echo htmlspecialchars((string)(float)$pago['cuota_mensual']); ?>">
+                   value="<?php echo e((string)(float)$pago['cuota_mensual']); ?>">
 
             <br>
 
@@ -307,7 +287,7 @@ $totalSocios = $resSocios->num_rows;
 
     <form class="buscador" method="GET" action="adminGaleria.php#socios">
         <input type="text" name="q" placeholder="Buscar por nombre, apellido, email, DNI, dirección o teléfono"
-               value="<?php echo htmlspecialchars($busqueda); ?>">
+               value="<?php echo e($busqueda); ?>">
         <button type="submit">Buscar</button>
         <?php if ($busqueda !== ''): ?>
             <a href="adminGaleria.php#socios">Limpiar</a>
@@ -332,14 +312,14 @@ $totalSocios = $resSocios->num_rows;
             <tbody>
             <?php if ($totalSocios > 0): ?>
                 <?php while ($socio = $resSocios->fetch_assoc()): ?>
-                    <tr class="fila" onclick="window.location.href='socioPagos.php?id=<?php echo (int)$socio['id_socio']; ?>'">
+                    <tr class="fila" data-href="socioPagos.php?id=<?php echo (int)$socio['id_socio']; ?>">
                         <td><?php echo (int)$socio['id_socio']; ?></td>
-                        <td><?php echo htmlspecialchars($socio['nombre']); ?></td>
-                        <td><?php echo htmlspecialchars($socio['apellido']); ?></td>
-                        <td><?php echo htmlspecialchars($socio['email']); ?></td>
-                        <td><?php echo htmlspecialchars($socio['direccion']); ?></td>
-                        <td><?php echo htmlspecialchars($socio['dni']); ?></td>
-                        <td><?php echo htmlspecialchars($socio['telefono']); ?></td>
+                        <td><?php echo e($socio['nombre']); ?></td>
+                        <td><?php echo e($socio['apellido']); ?></td>
+                        <td><?php echo e($socio['email']); ?></td>
+                        <td><?php echo e($socio['direccion']); ?></td>
+                        <td><?php echo e($socio['dni']); ?></td>
+                        <td><?php echo e($socio['telefono']); ?></td>
                     </tr>
                 <?php endwhile; ?>
             <?php else: ?>
@@ -354,6 +334,7 @@ $totalSocios = $resSocios->num_rows;
 
     <form method="post" enctype="multipart/form-data">
 
+        <?php echo csrf_campo(); ?>
         <input type="hidden" name="accion" value="agregar">
 
         <div class="contenedor">
@@ -383,12 +364,13 @@ while ($fila = $resultado->fetch_assoc()) {
 
     <div class="carta">
 
-        <img src="verFoto.php?id=<?php echo $fila['id_foto']; ?>" alt="<?php echo htmlspecialchars($fila['titulo']); ?>">
+        <img src="verFoto.php?id=<?php echo (int)$fila['id_foto']; ?>" alt="<?php echo e($fila['titulo']); ?>">
 
         <!-- ELIMINAr -->
-        <form method="post">
+        <form method="post" data-confirm="¿Eliminar esta foto? No se puede deshacer.">
+            <?php echo csrf_campo(); ?>
             <input type="hidden" name="accion" value="eliminar">
-            <input type="hidden" name="id_foto" value="<?php echo $fila['id_foto']; ?>">
+            <input type="hidden" name="id_foto" value="<?php echo (int)$fila['id_foto']; ?>">
             <button type="submit">Eliminar foto</button>
         </form>
 
@@ -401,5 +383,6 @@ while ($fila = $resultado->fetch_assoc()) {
 
 </div>
 
+<script src="scripts/admin.js"></script>
 </body>
 </html>

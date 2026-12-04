@@ -1,8 +1,6 @@
 <?php
-// Si la sesión no ha sido iniciada en otro archivo (header.php, etc.), la iniciamos aquí
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/inc/seguridad.php';
+iniciar_sesion();
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -1,6 +1,7 @@
 <?php
-session_start();
 include('conexion.php');
+iniciar_sesion();
+sin_cache();
 date_default_timezone_set('America/Argentina/Buenos_Aires');
 
 // Solo socios logueados
@@ -123,10 +124,10 @@ foreach ($meses as $num => $n) {
 </div>
 
 <div class="cuenta-container">
-    <h2>Hola, <?php echo htmlspecialchars($socio['nombre']); ?></h2>
+    <h2>Hola, <?php echo e($socio['nombre']); ?></h2>
     <p class="subtitulo">
-        <?php echo htmlspecialchars($socio['nombre'] . ' ' . $socio['apellido']); ?>
-        &middot; DNI <?php echo htmlspecialchars($socio['dni']); ?>
+        <?php echo e($socio['nombre'] . ' ' . $socio['apellido']); ?>
+        &middot; DNI <?php echo e($socio['dni']); ?>
         &middot; Socio desde <?php echo date('d/m/Y', $altaTs); ?>
     </p>
 
@@ -138,7 +139,7 @@ foreach ($meses as $num => $n) {
     <?php else: ?>
         <div class="banner deuda">
             <strong>Adeudás <?php echo $cantDeuda; ?> cuota<?php echo $cantDeuda == 1 ? '' : 's'; ?></strong>
-            <p><?php echo htmlspecialchars(implode(', ', $adeudados)); ?></p>
+            <p><?php echo e(implode(', ', $adeudados)); ?></p>
             <p>Total aproximado a valor de cuota actual: $<?php echo number_format($cantDeuda * $MENSUALIDAD, 2, ',', '.'); ?></p>
         </div>
     <?php endif; ?>
@@ -147,13 +148,13 @@ foreach ($meses as $num => $n) {
         <h3>Cómo pagar</h3>
         <p><span>Cuota mensual:</span> $<?php echo number_format($MENSUALIDAD, 2, ',', '.'); ?></p>
         <?php if ($pago['pago_alias'] !== ''): ?>
-            <p><span>Alias:</span> <?php echo htmlspecialchars($pago['pago_alias']); ?></p>
+            <p><span>Alias:</span> <?php echo e($pago['pago_alias']); ?></p>
         <?php endif; ?>
         <?php if ($pago['pago_titular'] !== ''): ?>
-            <p><span>Titular:</span> <?php echo htmlspecialchars($pago['pago_titular']); ?></p>
+            <p><span>Titular:</span> <?php echo e($pago['pago_titular']); ?></p>
         <?php endif; ?>
         <?php if ($pago['pago_whatsapp'] !== ''): ?>
-            <p>Después de pagar, avisanos por WhatsApp al <?php echo htmlspecialchars($pago['pago_whatsapp']); ?> y registramos tu pago.</p>
+            <p>Después de pagar, avisanos por WhatsApp al <?php echo e($pago['pago_whatsapp']); ?> y registramos tu pago.</p>
         <?php endif; ?>
     </div>
 
