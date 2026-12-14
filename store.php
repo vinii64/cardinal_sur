@@ -1,6 +1,19 @@
 <?php
 require_once __DIR__ . '/inc/seguridad.php';
 iniciar_sesion();
+require_once __DIR__ . '/conexion.php';
+
+// Los productos se cargan desde el panel de admin (adminGaleria.php)
+$conexion->set_charset('utf8mb4');
+$res = $conexion->query("SELECT nombre, descripcion, precio, imagen FROM productos ORDER BY id_producto");
+$productos = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+
+/** 30000 -> "30.000" | 1500.5 -> "1.500,50" */
+function formato_precio($precio): string
+{
+    $n = (float)$precio;
+    return number_format($n, floor($n) == $n ? 0 : 2, ',', '.');
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -82,61 +95,19 @@ iniciar_sesion();
 
     <div class="productos">
 
+        <?php foreach ($productos as $producto): ?>
         <div class="card-producto">
-
-            <img src="assets/remera.png">
+            <img src="<?php echo e($producto['imagen']); ?>" alt="<?php echo e($producto['nombre']); ?>">
 
             <div class="info-producto">
-                <h2>Remera Cardinal Sur</h2>
-                <p>Remera negra lisa con estampado frontal</p>
+                <h2><?php echo e($producto['nombre']); ?></h2>
+                <p><?php echo e($producto['descripcion']); ?></p>
 
-            <span>$30.000</span>
+            <span>$<?php echo formato_precio($producto['precio']); ?></span>
 
             </div>
         </div>
-
-
-        <div class="card-producto">
-            <img src="assets/gorra.png">
-
-            <div class="info-producto">
-                <h2>Gorra Cardinal Sur</h2>
-                <p>Gorra negra clásica con logo bordado al frente</p>
-
-            <span>$15.000</span>
-
-
-            </div>
-        </div>
-
-
-        <div class="card-producto">
-            <img src="assets/banderin.png">
-
-            <div class="info-producto">
-                <h2>Banderin Cardinal Sur</h2>
-                <p>Banderín naranja con diseño invertido y mástil negro</p>
-
-            <span>$8.000</span>
-
-
-            </div>
-        </div>
-
-        
-        <div class="card-producto">
-            <img src="assets/taza.png">
-
-            <div class="info-producto">
-                <h2>Taza Cardinal Sur</h2>
-                <p>aza de cerámica negra mate con logo centrado.</p>
-
-            <span>$5.000</span>
-
-
-            </div>
-        </div>
-        
+        <?php endforeach; ?>
 
     </div>
 

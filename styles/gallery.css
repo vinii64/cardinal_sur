@@ -1,18 +1,16 @@
-@font-face {
-    font-family: 'monofont';
-    src: url('assets/monofonto.otf');
-
-}
 
 * {
-    font-family: 'monofont', monospace;
+    font-family: monospace;
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-
     background-color: #3d3d3d;
+    /* footer siempre al fondo, aunque haya pocas fotos */
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 /* -----NAVBAR----- */
@@ -79,7 +77,9 @@ body {
 .gallery-section {
     padding: 100px 40px 60px;
     max-width: 1200px;
+    width: 100%;
     margin: 0 auto;
+    flex: 1;
 }
 
 .gallery-title {
@@ -156,6 +156,7 @@ body {
 }
 
 
+/* -----FOOTER----- */
 footer {
     background: #1a1a1a;
     color: #888;
@@ -168,7 +169,8 @@ footer {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;
     gap: 40px;
-    margin-bottom: 40px;
+    max-width: 1200px;
+    margin: 0 auto 40px;
 }
 
 footer h3 {
@@ -180,12 +182,16 @@ footer h3 {
     width: fit-content;
 }
 
+footer p {
+    margin: 0;
+}
+
 footer span {
     display: block;
     font-size: 11px;
     letter-spacing: 2px;
     text-transform: uppercase;
-    color: #555;
+    color: #777;
     margin-bottom: 16px;
 }
 
@@ -195,4 +201,45 @@ footer a {
     text-decoration: none;
     margin-bottom: 10px;
     transition: color 0.2s;
+}
+
+footer a:hover {
+    color: #fd5c01;
+}
+
+/* íconos de redes en fila */
+.footer-social {
+    display: flex;
+    gap: 18px;
+}
+
+.footer-social a {
+    font-size: 22px;
+    margin-bottom: 0;
+}
+
+.footer-bottom {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-top: 20px;
+    border-top: 1px solid #333;
+    text-align: center;
+    font-size: 13px;
+    color: #666;
+}
+
+@media (max-width: 700px) {
+    .gallery-section {
+        padding: 90px 16px 40px;
+    }
+
+    footer {
+        padding: 36px 20px 20px;
+    }
+
+    .footer-grid {
+        grid-template-columns: 1fr;
+        gap: 28px;
+        margin-bottom: 28px;
+    }
 }

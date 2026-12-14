@@ -8,10 +8,13 @@ iniciar_sesion();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Galeria - Cardinal Sur</title>
-    <link rel="stylesheet" href="styles/gallery.css">
+    <link rel="stylesheet" href="styles/gallery.css?v=2">
     <link rel="icon" type="image/x-icon" href="assets/favicon.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-</head><div class="navbar"> 
+</head>
+<body>
+
+<div class="navbar">
 
 
   <a class="menu" href="index.php">
@@ -123,9 +126,11 @@ iniciar_sesion();
 
     <div>
       <span>Info</span>
-      <a href="#"><i class="fab fa-instagram"></i></a>
-      <a href="#"><i class="fab fa-youtube"></i></a>
-      <a href="#"><i class="fab fa-tiktok"></i></a>
+      <div class="footer-social">
+        <a href="#" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+        <a href="#" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+        <a href="#" aria-label="TikTok"><i class="fab fa-tiktok"></i></a>
+      </div>
     </div>
 
   </div>
